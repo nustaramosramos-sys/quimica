@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elemental Quest: Multi-Desafío Químico</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4ecca3;
+            --secondary: #16213e;
+            --accent: #e74c3c;
+            --retro-font: 'Press Start 2P', cursive;
+        }
+
+        body {
+            background-color: #1a1a2e;
+            color: #ffffff;
+            font-family: 'Roboto', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            max-width: 900px;
+            margin: 20px auto;
+            background: var(--secondary);
+            border: 4px solid var(--primary);
+            border-radius: 15px;
+            padding: 20px;
+            position: relative;
+            min-height: 650px;
+            box-shadow: 0 0 20px rgba(78, 204, 163, 0.3);
+        }
+
+        .screen { display: none; }
+        .active-screen { display: block; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .retro-title {
+            font-family: var(--retro-font);
+            color: var(--primary);
+            text-align: center;
+            font-size: 1.5rem;
+            text-shadow: 3px 3px #000;
+        }
+
+        .btn-retro {
+            font-family: var(--retro-font);
+            font-size: 0.75rem;
+            padding: 12px;
+            margin: 5px;
+            transition: 0.2s;
+        }
+
+        .btn-retro:hover { transform: translateY(-3px); box-shadow: 0 5px 0 #2c8e6e; }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--retro-font);
+            font-size: 0.7rem;
+            color: var(--primary);
+            border-bottom: 2px solid #2a3a5a;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .hearts {
+            color: var(--accent);
+            font-size: 1.2rem;
+        }
+
+        .letter-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 5px;
+            max-width: 350px;
+            margin: 0 auto;
+            background: #2a3a5a;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        .letter-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #1a1a2e;
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1.2rem;
+            border: 1px solid #4ecca333;
+            user-select: none;
+        }
+        .letter-cell.selected { background: var(--primary); color: #000; }
+
+        .crossword-row {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+        .crossword-cell {
+            width: 45px;
+            height: 45px;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: #fff;
+            color: #000;
+            border: 2px solid var(--primary);
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        #gameCanvas {
+            background: #87CEEB;
+            display: block;
+            margin: 0 auto;
+            border: 3px solid #fff;
+            border-radius: 8px;
+            max-width: 100%;
+            touch-action: none;
+        }
+
+        .hint-box {
+            background: #f1c40f;
+            color: #000;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.95rem;
+            display: none;
+            border-left: 5px solid #d35400;
+        }
+
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container py-4">
+    <div class="game-container" id="main-container">
+        
+        <div id="screen-home" class="screen active-screen text-center">
+            <h1 class="retro-title mt-5 mb-4">ELEMENTAL QUEST</h1>
+            <p class="mb-5">Aprende Química Jugando</p>
+            <div class="mb-5">
+                <label class="d-block mb-3 small">ELIGE TU NIVEL:</label>
+                <div class="btn-group">
+                    <button class="btn btn-outline-info btn-retro active" id="d-basic" onclick="setDiff('basic')">BÁSICO</button>
+                    <button class="btn btn-outline-warning btn-retro" id="d-medium" onclick="setDiff('medium')">MEDIO</button>
+                    <button class="btn btn-outline-danger btn-retro" id="d-hard" onclick="setDiff('hard')">DIFÍCIL</button>
+                </div>
+            </div>
+            <button class="btn btn-success btn-retro w-75" onclick="startGame()">¡EMPEZAR AVENTURA!</button>
+        </div>
+
+        <div id="screen-game" class="screen">
+            <div class="hud">
+                <div>NIVEL: <span id="h-level">1</span>/20<br><span class="hearts" id="h-lives">❤️❤️❤️</span></div>
+                <div class="text-end">PUNTOS: <span id="h-score">0</span><br>MODO: <span id="h-diff">BÁSICO</span></div>
+            </div>
+
+            <div id="game-content"></div>
+
+            <div id="mario-ui" class="mt-3 justify-content-center gap-2" style="display:none; display: flex;">
+                <button class="btn btn-primary" id="m-left">◀</button>
+                <button class="btn btn-primary px-4" id="m-jump">SALTAR</button>
+                <button class="btn btn-primary" id="m-right">▶</button>
+            </div>
+
+            <div id="hint-ui" class="hint-box">
+                <strong>💡 PISTA:</strong> <span id="hint-text"></span>
+            </div>
+
+            <div class="mt-4 text-center">
+                <button class="btn btn-sm btn-outline-secondary" onclick="goHome()">MENÚ PRINCIPAL</button>
+            </div>
+        </div>
+
+        <div id="feedback" class="feedback-overlay" style="display:none; position: absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.9); padding:30px; border-radius:15px; border:3px solid var(--primary); text-align:center; z-index:2000; width:80%;">
+            <h2 id="f-title" class="mb-3"></h2>
+            <p id="f-body" class="mb-4"></p>
+            <button id="f-btn" class="btn btn-success btn-retro"></button>
+        </div>
+
+        <div id="screen-win" class="screen text-center">
+            <h1 class="retro-title mt-5">¡MISIÓN CUMPLIDA!</h1>
+            <h2 class="text-warning mt-4">PUNTOS: <span id="f-score-final">0</span></h2>
+            <button class="btn btn-primary btn-retro mt-5" onclick="goHome()">JUGAR OTRA VEZ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentLevel = 1;
+    let score = 0;
+    let diff = 'basic';
+    let lives = 3;
+    let attempts = 0;
+    let marioId = null;
+    let selectedWord = "";
+
+    const levels = {
+        basic: [
+            { type: 'unica', q: '¿Cuál es el símbolo del Hidrógeno?', options: ['H', 'He', 'Li'], correct: 0, hint: 'Es la primera letra del alfabeto.' },
+            { type: 'sopa', q: 'Busca el símbolo del SODIO (NA)', word: 'NA', grid: ['N','X','Y','A','B','C','N','A'], hint: 'Empieza con N y le sigue una A.' },
+            { type: 'crucigrama', q: 'Gas que hace flotar los globos', answer: 'HELIO', hint: 'Su símbolo es He.' },
+            { type: 'vf', q: '¿El símbolo del Oro es "Au"?', correct: true, hint: 'Viene del latín Aurum.' },
+            { type: 'mario', q: 'Atrapa el CARBONO (C)', target: 'C', options: ['C', 'O', 'N'], hint: 'Está en el grafito de los lápices.' },
+            { type: 'unica', q: '¿Qué respiramos para vivir?', options: ['Nitrógeno', 'Oxígeno', 'Cloro'], correct: 1, hint: 'Su símbolo es O.' },
+            { type: 'sopa', q: 'Busca el símbolo del HIERRO (FE)', word: 'FE', grid: ['F','E','H','I','E','R','R','O'], hint: 'Ferrum en latín.' },
+            { type: 'crucigrama', q: 'Metal de las latas de refresco', answer: 'ALUMINIO', hint: 'Símbolo Al.' },
+            { type: 'vf', q: '¿El símbolo de la Plata es "Ag"?', correct: true, hint: 'Argentum.' },
+            { type: 'mario', q: 'Atrapa el NITRÓGENO (N)', target: 'N', options: ['N', 'Ne', 'Ni'], hint: 'Es el gas más abundante del aire.' },
+            { type: 'unica', q: '¿Símbolo del Calcio?', options: ['C', 'Ca', 'Cl'], correct: 1, hint: 'Está en la leche.' },
+            { type: 'sopa', q: 'Busca el símbolo del COBRE (CU)', word: 'CU', grid: ['C','U','X','Y','Z','A','B','C'], hint: 'Cuprum.' },
+            { type: 'crucigrama', q: 'Símbolo del Potasio', answer: 'K', hint: 'Kalium.' },
+            { type: 'vf', q: '¿El Neón es un gas noble?', correct: true, hint: 'Está al final de la tabla.' },
+            { type: 'mario', q: 'Atrapa el AZUFRE (S)', target: 'S', options: ['A', 'Az', 'S'], hint: 'Sulphur.' },
+            { type: 'unica', q: '¿Símbolo del Fósforo?', options: ['F', 'Ph', 'P'], correct: 2, hint: 'Phosphorus.' },
+            { type: 'sopa', q: 'Busca el símbolo del LITIO (LI)', word: 'LI', grid: ['L','I','T','I','O','X','Y','Z'], hint: 'En las baterías.' },
+            { type: 'crucigrama', q: 'Símbolo del Flúor', answer: 'F', hint: 'Para los dientes.' },
+            { type: 'vf', q: '¿El símbolo del Magnesio es "Mg"?', correct: true, hint: 'Segunda columna.' },
+            { type: 'mario', q: 'Atrapa el CLORO (CL)', target: 'Cl', options: ['C', 'Cl', 'Cr'], hint: 'Para la piscina.' }
+        ],
+        medium: [
+            { type: 'unica', q: 'Símbolo del Mercurio', options: ['Me', 'Hg', 'Mg'], correct: 1, hint: 'Hydrargyrum.' },
+            { type: 'crucigrama', q: 'Elemento de los chips de PC', answer: 'SILICIO', hint: 'Símbolo Si.' },
+            { type: 'sopa', q: 'Busca el símbolo del ZINC (ZN)', word: 'ZN', grid: ['Z','N','I','N','C','X','Y','Z'], hint: 'ZN.' },
+            { type: 'vf', q: '¿El Bromo es un líquido?', correct: true, hint: 'A temperatura ambiente.' },
+            { type: 'mario', q: 'Atrapa el YODO (I)', target: 'I', options: ['Y', 'I', 'Io'], hint: 'Es una sola vocal.' },
+            { type: 'unica', q: '¿Cuál es el número atómico del Carbono?', options: ['4', '6', '12'], correct: 1, hint: 'Tiene 6 protones.' },
+            { type: 'crucigrama', q: 'Gas noble del periodo 3', answer: 'ARGON', hint: 'Símbolo Ar.' },
+            { type: 'sopa', q: 'Busca el ARSÉNICO (AS)', word: 'AS', grid: ['A','S','X','Y','Z','B','C','D'], hint: 'AS.' },
+            { type: 'vf', q: '¿El Calcio pertenece a los metales alcalinotérreos?', correct: true, hint: 'Grupo 2.' },
+            { type: 'mario', q: 'Atrapa el MANGANESO (MN)', target: 'Mn', options: ['Mg', 'Mn', 'Mo'], hint: 'Mn.' },
+            { type: 'unica', q: 'Símbolo del Plomo', options: ['Pl', 'Pb', 'Pd'], correct: 1, hint: 'Plumbum.' },
+            { type: 'crucigrama', q: 'Metal de transición precioso', answer: 'PLATINO', hint: 'Símbolo Pt.' },
+            { type: 'sopa', q: 'Busca el símbolo del ESTAÑO (SN)', word: 'SN', grid: ['S','N','T','A','N','N','U','M'], hint: 'Stannum.' },
+            { type: 'vf', q: '¿El Símbolo del Antimonio es Sb?', correct: true, hint: 'Stibium.' },
+            { type: 'mario', q: 'Atrapa el BARIO (BA)', target: 'Ba', options: ['B', 'Ba', 'Br'], hint: 'Ba.' },
+            { type: 'unica', q: '¿Qué elemento es el diamante?', options: ['Grafito', 'Carbono', 'Silicio'], correct: 1, hint: 'Mismo que el carbón.' },
+            { type: 'crucigrama', q: 'Gas usado en publicidad brillante', answer: 'NEON', hint: 'Ne.' },
+            { type: 'sopa', q: 'Busca el CROMO (CR)', word: 'CR', grid: ['C','R','O','M','O','X','Y','Z'], hint: 'CR.' },
+            { type: 'vf', q: '¿El número atómico del Helio es 2?', correct: true, hint: 'Es el segundo.' },
+            { type: 'mario', q: 'Atrapa el NIQUEL (NI)', target: 'Ni', options: ['N', 'Ni', 'Ne'], hint: 'Ni.' }
+        ],
+        hard: [
+            { type: 'unica', q: 'Símbolo del Wolframio', options: ['W', 'Wo', 'Tu'], correct: 0, hint: 'Tungsteno.' },
+            { type: 'crucigrama', q: 'Elemento más electronegativo', answer: 'FLUOR', hint: 'F.' },
+            { type: 'sopa', q: 'Busca el CESIO (CS)', word: 'CS', grid: ['C','S','X','Y','Z','A','B','C'], hint: 'CS.' },
+            { type: 'vf', q: '¿El Osmio es el más denso?', correct: true, hint: 'Naturalmente.' },
+            { type: 'mario', q: 'Atrapa el RADÓN (RN)', target: 'Rn', options: ['Ra', 'Rn', 'Rd'], hint: 'Rn.' },
+            { type: 'unica', q: 'Elemento con número atómico 79', options: ['Plata', 'Platino', 'Oro'], correct: 2, hint: 'Au.' },
+            { type: 'crucigrama', q: 'Nombre del elemento 101', answer: 'MENDELEVIO', hint: 'Por Mendeleiev.' },
+            { type: 'sopa', q: 'Busca el URANIO (U)', word: 'U', grid: ['U','R','A','N','I','O','X','Y'], hint: 'U.' },
+            { type: 'vf', q: '¿El Francio es el más reactivo?', correct: true, hint: 'Metales alcalinos.' },
+            { type: 'mario', q: 'Atrapa el XENÓN (XE)', target: 'Xe', options: ['X', 'Xe', 'Kr'], hint: 'Xe.' },
+            { type: 'unica', q: 'Símbolo del Gadolinio', options: ['Ga', 'Gd', 'Gl'], correct: 1, hint: 'Gd.' },
+            { type: 'crucigrama', q: 'Metal de la familia de los Lantánidos', answer: 'CERIO', hint: 'Ce.' },
+            { type: 'sopa', q: 'Busca el POLONIO (PO)', word: 'PO', grid: ['P','O','L','O','N','I','O','X'], hint: 'Po.' },
+            { type: 'vf', q: '¿El Oganesón es sintético?', correct: true, hint: 'Elemento 118.' },
+            { type: 'mario', q: 'Atrapa el TITANIO (TI)', target: 'Ti', options: ['T', 'Ti', 'Th'], hint: 'Ti.' },
+            { type: 'unica', q: '¿Cuál es un actínido?', options: ['Uranio', 'Hierro', 'Litio'], correct: 0, hint: 'Fila de abajo.' },
+            { type: 'crucigrama', q: 'Elemento radiactivo de Marie Curie', answer: 'RADIO', hint: 'Ra.' },
+            { type: 'sopa', q: 'Busca el BISMUTO (BI)', word: 'BI', grid: ['B','I','X','Y','Z','A','B','C'], hint: 'Bi.' },
+            { type: 'vf', q: '¿El Berilio tiene 4 protones?', correct: true, hint: 'Z=4.' },
+            { type: 'mario', q: 'Atrapa el PALADIO (PD)', target: 'Pd', options: ['Pt', 'Pd', 'Rh'], hint: 'Pd.' }
+        ]
+    };
+
+    function setDiff(d) {
+        diff = d;
+        document.querySelectorAll('.btn-retro').forEach(b => b.classList.remove('active'));
+        document.getElementById(`d-${d}`).classList.add('active');
+    }
+
+    function startGame() {
+        currentLevel = 1; score = 0; lives = 3;
+        showScreen('screen-game');
+        loadLevel();
+    }
+
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+        document.getElementById(id).classList.add('active-screen');
+    }
+
+    function updateHUD() {
+        document.getElementById('h-level').innerText = currentLevel;
+        document.getElementById('h-score').innerText = score;
+        document.getElementById('h-lives').innerText = "❤️".repeat(lives) + "🖤".repeat(3-lives);
+        document.getElementById('h-diff').innerText = diff.toUpperCase();
+    }
+
+    function loadLevel() {
+        if(marioId) cancelAnimationFrame(marioId);
+        attempts = 0;
+        document.getElementById('hint-ui').style.display = 'none';
+        document.getElementById('mario-ui').style.display = 'none';
+        updateHUD();
+
+        const data = levels[diff][currentLevel - 1];
+        const container = document.getElementById('game-content');
+        container.innerHTML = `<h4 class="mb-4 text-center">${data.q}</h4>`;
+
+        switch(data.type) {
+            case 'unica': renderUnica(data); break;
+            case 'vf': renderVF(data); break;
+            case 'crucigrama': renderCrucigrama(data); break;
+            case 'sopa': renderSopa(data); break;
+            case 'mario': renderMario(data); break;
+        }
+    }
+
+    function renderUnica(data) {
+        let html = '<div class="row g-2">';
+        data.options.forEach((o, i) => html += `<div class="col-6"><button class="btn btn-outline-light w-100 p-3" onclick="check(${i === data.correct})">${o}</button></div>`);
+        document.getElementById('game-content').innerHTML += html + '</div>';
+    }
+
+    function renderVF(data) {
+        document.getElementById('game-content').innerHTML += `
+            <div class="d-flex justify-content-center gap-3">
+                <button class="btn btn-success btn-lg px-5" onclick="check(${data.correct === true})">V</button>
+                <button class="btn btn-danger btn-lg px-5" onclick="check(${data.correct === false})">F</button>
+            </div>`;
+    }
+
+    function renderCrucigrama(data) {
+        let html = '<div class="crossword-row">';
+        for(let i=0; i<data.answer.length; i++) {
+            html += `<input type="text" maxlength="1" class="crossword-cell cw-input" data-index="${i}">`;
+        }
+        html += '</div>';
+        document.getElementById('game-content').innerHTML += html + `
+            <div class="text-center mt-4">
+                <button class="btn btn-primary btn-retro" onclick="checkCrucigrama('${data.answer}')">COMPROBAR</button>
+            </div>`;
+        
+        const inputs = document.querySelectorAll('.cw-input');
+        inputs.forEach((input, idx) => {
+            input.oninput = () => { if(input.value && inputs[idx+1]) inputs[idx+1].focus(); };
+        });
+    }
+
+    function checkCrucigrama(correct) {
+        let user = "";
+        document.querySelectorAll('.cw-input').forEach(i => user += i.value);
+        check(user.toUpperCase() === correct.toUpperCase());
+    }
+
+    function renderSopa(data) {
+        selectedWord = "";
+        let html = '<div class="letter-grid">';
+        data.grid.forEach((l, i) => {
+            html += `<div class="letter-cell" id="cell-${i}" onclick="selectLetter(${i}, '${l}')">${l}</div>`;
+        });
+        html += '</div>';
+        document.getElementById('game-content').innerHTML += html + `
+            <div class="text-center mt-3">
+                <p>Tu selección: <strong id="current-word" class="text-warning">---</strong></p>
+                <button class="btn btn-sm btn-danger mb-2" onclick="resetSopa()">BORRAR</button><br>
+                <button class="btn btn-primary btn-retro" onclick="checkSopa('${data.word}')">VERIFICAR</button>
+            </div>`;
+    }
+
+    function selectLetter(id, letter) {
+        const el = document.getElementById(`cell-${id}`);
+        if(!el.classList.contains('selected')) {
+            el.classList.add('selected');
+            selectedWord += letter;
+            document.getElementById('current-word').innerText = selectedWord;
+        }
+    }
+
+    function resetSopa() {
+        selectedWord = "";
+        document.getElementById('current-word').innerText = "---";
+        document.querySelectorAll('.letter-cell').forEach(c => c.classList.remove('selected'));
+    }
+
+    function checkSopa(correct) {
+        check(selectedWord.toUpperCase() === correct.toUpperCase());
+    }
+
+    function renderMario(data) {
+        document.getElementById('mario-ui').style.display = 'flex';
+        const content = document.getElementById('game-content');
+        content.innerHTML += `<canvas id="gameCanvas" width="600" height="250"></canvas>`;
+        
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let player = { x: 50, y: 170, w: 30, h: 30, dy: 0, jumping: false };
+        let blocks = data.options.map((o, i) => ({ x: 150 + i*150, y: 100, w: 60, h: 40, text: o }));
+        let keys = { left: false, right: false };
+
+        document.getElementById('m-left').onmousedown = () => keys.left = true;
+        document.getElementById('m-left').onmouseup = () => keys.left = false;
+        document.getElementById('m-right').onmousedown = () => keys.right = true;
+        document.getElementById('m-right').onmouseup = () => keys.right = false;
+        document.getElementById('m-jump').onclick = () => { if(!player.jumping) { player.dy = -12; player.jumping = true; } };
+
+        function loop() {
+            if(keys.left) player.x -= 5;
+            if(keys.right) player.x += 5;
+            player.dy += 0.6; player.y += player.dy;
+            if(player.y > 170) { player.y = 170; player.dy = 0; player.jumping = false; }
+            if(player.x < 0) player.x = 0; if(player.x > 570) player.x = 570;
+
+            blocks.forEach(b => {
+                if(player.x < b.x + b.w && player.x + player.w > b.x && player.y < b.y + b.h && player.y + player.h > b.y) {
+                    if(b.text === data.target) { cancelAnimationFrame(marioId); check(true); }
+                    else { player.x = 50; check(false); }
+                }
+            });
+
+            ctx.clearRect(0,0,600,250);
+            ctx.fillStyle="#8B4513"; ctx.fillRect(0,200,600,50);
+            ctx.fillStyle="#e74c3c"; ctx.fillRect(player.x, player.y, 30, 30);
+            blocks.forEach(b => {
+                ctx.fillStyle="#f1c40f"; ctx.fillRect(b.x, b.y, b.w, b.h);
+                ctx.fillStyle="#000"; ctx.font="bold 16px Roboto"; ctx.textAlign="center"; ctx.fillText(b.text, b.x+30, b.y+25);
+            });
+            marioId = requestAnimationFrame(loop);
+        }
+        loop();
+    }
+
+    function check(isCorrect) {
+        if(isCorrect) {
+            score += 100;
+            showFeedback("¡CORRECTO!", "¡Bien hecho!", true);
+        } else {
+            lives--;
+            attempts++;
+            updateHUD();
+            document.getElementById('main-container').classList.add('shake');
+            setTimeout(() => document.getElementById('main-container').classList.remove('shake'), 500);
+
+            if(lives <= 0) {
+                showFeedback("SIN VIDAS", "El nivel se reiniciará.", false);
+            } else if (attempts >= 2) {
+                const hintBox = document.getElementById('hint-ui');
+                hintBox.style.display = 'block';
+                document.getElementById('hint-text').innerText = levels[diff][currentLevel-1].hint;
+            }
+        }
+    }
+
+    function showFeedback(title, body, isWin) {
+        const f = document.getElementById('feedback');
+        document.getElementById('f-title').innerText = title;
+        document.getElementById('f-body').innerText = body;
+        const btn = document.getElementById('f-btn');
+        btn.innerText = isWin ? "SIGUIENTE" : "REINTENTAR";
+        btn.onclick = isWin ? nextLevel : restartLevel;
+        f.style.display = 'block';
+    }
+
+    function restartLevel() {
+        document.getElementById('feedback').style.display = 'none';
+        lives = 3;
+        loadLevel();
+    }
+
+    function nextLevel() {
+        document.getElementById('feedback').style.display = 'none';
+        lives = 3;
+        if(currentLevel < 20) {
+            currentLevel++;
+            loadLevel();
+        } else {
+            document.getElementById('f-score-final').innerText = score;
+            showScreen('screen-win');
+        }
+    }
+
+    function goHome() {
+        if(marioId) cancelAnimationFrame(marioId);
+        showScreen('screen-home');
+    }
+</script>
+
+</body>
+</html>
